@@ -26,8 +26,8 @@ from wenet.utils.ctc_utils import gen_timestamps_from_peak
 def get_args():
     parser = argparse.ArgumentParser(
         description='Compare recognition results between two ASR models')
-    parser.add_argument('audio_dir',
-                        help='Directory containing audio files to recognize')
+    parser.add_argument('audio_path',
+                        help='Audio file or directory containing audio files to recognize')
     parser.add_argument('-m1',
                         '--model1',
                         required=True,
@@ -57,13 +57,24 @@ def get_args():
     return args
 
 
-def get_audio_files(audio_dir: str) -> List[str]:
-    """Get all audio files from directory."""
+def is_audio_file(file_path: str) -> bool:
+    """Check if a file is an audio file."""
     audio_extensions = {'.wav', '.flac', '.mp3', '.ogg', '.m4a'}
+    return os.path.splitext(file_path)[1].lower() in audio_extensions
+
+
+def get_audio_files(audio_path: str) -> List[str]:
+    """Get all audio files from a file or directory."""
+    if os.path.isfile(audio_path):
+        if is_audio_file(audio_path):
+            return [os.path.abspath(audio_path)]
+        else:
+            return []
+    
     audio_files = []
-    for root, _, files in os.walk(audio_dir):
+    for root, _, files in os.walk(audio_path):
         for file in files:
-            if os.path.splitext(file)[1].lower() in audio_extensions:
+            if is_audio_file(file):
                 audio_files.append(os.path.join(root, file))
     return sorted(audio_files)
 
@@ -299,9 +310,9 @@ def main():
     model2 = load_model(args.model2, device=args.device)
     model2.eval()
     
-    audio_files = get_audio_files(args.audio_dir)
+    audio_files = get_audio_files(args.audio_path)
     if not audio_files:
-        print(f"No audio files found in {args.audio_dir}")
+        print(f"No audio files found at {args.audio_path}")
         sys.exit(1)
     
     print(f"Found {len(audio_files)} audio files")
